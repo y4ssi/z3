@@ -45,5 +45,19 @@ encryption_identity = "/etc/zallet/identity.txt"
 [rpc]
 # Zallet RPC listen address inside the container.
 # Default port 28232; for a different host port set Z3_ZALLET_HOST_RPC_PORT.
+#
+# The wallet RPC exposes key/address/send methods, so it MUST require
+# authentication (the [[rpc.auth]] block below) whenever it is reachable off
+# the loopback interface. `docker-compose.yml` publishes this port to
+# 127.0.0.1 on the host by default; if you change that to 0.0.0.0, auth is
+# what protects the endpoint.
 bind = ["0.0.0.0:28232"]
 timeout = 30
+
+# RPC authentication. `scripts/setup-network.sh` generates the pwhash from
+# Z3_ZALLET_RPC_PASSWORD (default: "zallet") after you copy this template into
+# the live config, replacing the placeholder below. Clients authenticate with
+# user + password (e.g. `zallet -u zallet:<password> rpc ...`).
+[[rpc.auth]]
+user = "zallet"
+pwhash = "__GENERATED_BY_SETUP_SH__"

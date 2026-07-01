@@ -87,6 +87,42 @@ grant_zallet_uid_read() {
     exit 1
 }
 
+ensure_rpc_pwhash() {
+    # Generate the Zallet RPC auth pwhash in the live zallet.toml, replacing the
+    # `__GENERATED_BY_SETUP_SH__` placeholder shipped in the .example template.
+    # Mirrors the HMAC-SHA256(salt) scheme scripts/regtest-init.sh uses for
+    # regtest, so mainnet/testnet also get an authenticated wallet RPC out of the
+    # box instead of an unauthenticated one. Idempotent: skips once generated.
+    local config="$CONFIG_DIR/zallet.toml"
+    local placeholder="__GENERATED_BY_SETUP_SH__"
+    local password="${Z3_ZALLET_RPC_PASSWORD:-zallet}"
+    local salt hash pwhash tmp
+
+    if ! grep -q "pwhash = \"${placeholder}\"" "$config" 2>/dev/null; then
+        log "==> $NETWORK/zallet.toml: RPC pwhash already set, leaving untouched."
+        return
+    fi
+
+    if ! command -v openssl >/dev/null 2>&1; then
+        log "FAIL: openssl is required to generate the Zallet RPC password hash." >&2
+        log "      Install openssl and re-run, or set the pwhash manually." >&2
+        exit 1
+    fi
+
+    salt="$(openssl rand -hex 16)"
+    hash="$(printf '%s' "$password" | openssl dgst -sha256 -mac HMAC -macopt "key:$salt" | awk '{print $NF}')"
+    if [ -z "$hash" ]; then
+        log "FAIL: could not generate the Zallet RPC password hash." >&2
+        exit 1
+    fi
+    pwhash="${salt}\$${hash}"
+
+    tmp="$(mktemp "${TMPDIR:-/tmp}/zallet.toml.XXXXXX")"
+    sed -E "s|^pwhash = \"${placeholder}\"$|pwhash = \"${pwhash}\"|" "$config" > "$tmp"
+    mv "$tmp" "$config"
+    log "==> $NETWORK/zallet.toml: generated RPC pwhash (user 'zallet', password from \$Z3_ZALLET_RPC_PASSWORD, default 'zallet')."
+}
+
 ensure_identity() {
     local identity="$CONFIG_DIR/zallet_identity.txt"
 
@@ -114,6 +150,11 @@ copy_template zallet.toml
 # Mainnet and testnet use Zebra's built-in network defaults.
 if [ "$NETWORK" = "regtest" ]; then
     copy_template zebra.toml
+fi
+# Regtest generates its RPC pwhash in regtest-init.sh (kept in sync with the
+# rpc-router credential there); mainnet/testnet generate it here.
+if [ "$NETWORK" != "regtest" ]; then
+    ensure_rpc_pwhash
 fi
 ensure_toml_readable zaino.toml
 ensure_toml_readable zallet.toml
