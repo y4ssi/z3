@@ -127,7 +127,8 @@ Operators usually run one network; testers often run several and need to know wh
 | Peers / p2p | Real peers; p2p published (`8233`) | Test peers; p2p published (`18233`) | Peerless; no p2p |
 | Blocks | From the network | From the network | Mined on demand (`generate`) |
 | Sync wait before use | Hours to days | Hours | None |
-| RPC auth | Cookie file | Cookie file | Username / password |
+| Zebra RPC auth (consumed by Zallet/Zaino) | Cookie file | Cookie file | Cookie file |
+| Zallet RPC auth (inbound clients) | Username / password | Username / password | Username / password |
 | In-network Zebra RPC | `zebra:8232` | `zebra:18232` | `zebra:18232` |
 | Coexists on one host with | testnet, regtest | mainnet, regtest | mainnet, testnet |
 
